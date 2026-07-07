@@ -20,46 +20,7 @@ image::images/overview.svg[Catalogue discovery to derived product publication,al
 
 ==== Conceptual model
 
-The conceptual model identifies the main information objects and services involved in geodatacube management. These concepts are used throughout the Best Practice to describe how discovery metadata, data assets, processing workflows, and user environments relate to one another.
-
-.Conceptual model
-[cols="1,3",options="header"]
-|===
-|Concept |Description
-
-|Dataset / collection
-|A logical grouping of Earth observation data with common characteristics, such as sensor, processing level, spatial coverage, temporal coverage, or product type. A collection is usually the object discovered first through a catalogue.
-
-|Asset
-|A concrete data resource associated with a dataset, collection, or item. Assets may include raster files, multidimensional arrays, metadata files, quality masks, thumbnails, or other supporting resources.
-
-|Metadata record
-|A machine-readable description of a dataset, collection, item, asset, service, or derived product. Metadata records provide discovery information and should include enough detail to support access and datacube construction.
-
-|Geodatacube
-|A multidimensional organization of geospatial data, typically using spatial, temporal, spectral, or other domain-specific dimensions. A geodatacube provides a structured view of EO data for access, analysis, and processing.
-
-|Virtual geodatacube
-|A logical datacube view over one or more existing assets without necessarily creating a new physical copy of the data. A virtual geodatacube is constructed from metadata, access information, and interpretation rules.
-
-|Materialized geodatacube
-|A physical datacube product that has been generated and stored in a concrete format, such as Zarr, NetCDF, COG collections, or another cloud-optimized representation. Materialized geodatacubes are useful when repeated access or processing justifies precomputed storage.
-
-|Datacube view
-|A user- or application-specific subset, projection, aggregation, or interpretation of a geodatacube. A view may constrain dimensions, bands, spatial extent, temporal extent, resolution, CRS, or processing level.
-
-|Processing graph
-|A machine-readable description of analysis or transformation steps applied to input data. Processing graphs are used by systems such as openEO to describe reproducible datacube workflows.
-
-|Derived product
-|A new data product produced by processing source data or an existing geodatacube. Derived products should include metadata, provenance, access information, and, where appropriate, links back to the source datasets and processing workflow.
-
-|Workspace
-|A user or project environment where data can be discovered, accessed, processed, stored, and shared. Workspaces may include notebooks, development environments, temporary storage, workflow execution tools, and collaboration features.
-
-|Access policy
-|The rules that determine who may discover, access, process, modify, publish, or share datasets, assets, workspaces, processing jobs, and derived products. Access policies should be applied consistently across catalogue, data access, processing, and workspace services.
-|===
+The conceptual model identifies the main information objects and services involved in geodatacube management. These concepts are used throughout the Best Practice to describe how discovery metadata, data assets, processing workflows, and user environments relate to one another. The terms used by the conceptual model are defined in <<_terms_and_definitions>>.
 
 ==== Management concerns
 
