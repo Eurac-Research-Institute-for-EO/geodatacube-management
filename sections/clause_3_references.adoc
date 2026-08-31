@@ -5,9 +5,15 @@ The normative references for this Best Practice are still to be determined.
 The following candidate references are expected to be cited in the normative
 text and will be completed in a later revision:
 
-* OGC API standards relevant to discovery, access, and processing.
-* STAC specification.
-* openEO API specification.
-* Common Workflow Language (CWL).
-* Cloud Optimized GeoTIFF (COG).
-* Zarr.
+* [[[OGC-API,OGC API standards]]], _OGC API standards relevant to discovery, access, and processing._
+* [[[STAC,STAC specification]]], _STAC specification._
+* [[[OPENEO,openEO API specification]]], _openEO API specification._
+* [[[CWL,Common Workflow Language]]], _Common Workflow Language (CWL)._
+* [[[COG,Cloud Optimized GeoTIFF]]], _Cloud Optimized GeoTIFF (COG)._
+* [[[ZARR,Zarr]]], _Zarr._
+* [[[EOEPCA,EOEPCA repositories]]], _EOEPCA repositories_, https://github.com/EOEPCA
+* [[[EOEPCA-WORKSPACE,EOEPCA Workspace documentation]]], _EOEPCA Workspace documentation_, https://eoepca.readthedocs.io/projects/workspace/en/latest/
+* [[[EOEPCA-DATACUBE-ACCESS,EOEPCA Datacube Access documentation]]], _EOEPCA Datacube Access documentation_, https://eoepca.readthedocs.io/projects/datacube-access/en/latest/
+* [[[EOEPCA-RESOURCE-REGISTRATION,EOEPCA Resource Registration documentation]]], _EOEPCA Resource Registration documentation_, https://eoepca.readthedocs.io/projects/resource-registration/en/latest/
+* [[[EOEPCA-RESOURCE-DISCOVERY,EOEPCA Resource Discovery documentation]]], _EOEPCA Resource Discovery documentation_, https://eoepca.readthedocs.io/projects/resource-discovery/en/latest/
+* [[[EOEPCA-DATA-ACCESS,EOEPCA Data Access documentation]]], _EOEPCA Data Access documentation_, https://eoepca.readthedocs.io/projects/data-access/en/latest/

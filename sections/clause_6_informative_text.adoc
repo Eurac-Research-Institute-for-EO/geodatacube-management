@@ -36,7 +36,7 @@ A geodatacube management system should describe and coordinate the following con
 
 === Interoperable building blocks
 
-The Best Practice should describe how existing building blocks can be assembled into reusable geodatacube workflows.
+The Best Practice should describe how existing building blocks can be assembled into reusable geodatacube workflows. The EOEPCA components referenced in this clause are described by the EOEPCA repositories and component documentation <<EOEPCA>>, <<EOEPCA-WORKSPACE>>, <<EOEPCA-DATACUBE-ACCESS>>, <<EOEPCA-RESOURCE-REGISTRATION>>, <<EOEPCA-RESOURCE-DISCOVERY>>, and <<EOEPCA-DATA-ACCESS>>.
 
 .Interoperable building blocks
 [cols="1,2,3",options="header"]
@@ -45,36 +45,49 @@ The Best Practice should describe how existing building blocks can be assembled 
 
 |Identity and access
 |IAM
-|Authenticate users and control access to services and assets.
+|Authenticate users and control access to services, metadata, assets, processing jobs, and workspaces.
+
+|Workspace
+|EOEPCA Workspace
+|Provide user and project environments for metadata preparation, data access, algorithm development, execution, intermediate storage, and collaboration.
+
+|Registration
+|EOEPCA Resource Registration, STAC, OGC API Records
+|Validate and publish metadata records for source data, processing applications, and derived products to one or more catalogues.
 
 |Discovery
-|Resource Discovery, OGC CSW, OGC API Records, STAC, OpenSearch
-|Find collections, assets, metadata records, and service links.
+|EOEPCA Resource Discovery, OGC CSW, OGC API Records, STAC, OpenSearch
+|Find collections, items, assets, processing resources, metadata records, and service links.
 
 |Data access
-|Data Access, OGC APIs, cloud-native asset links
-|Retrieve source data or expose asset-level access.
+|EOEPCA Data Access, OGC APIs, cloud-native asset links
+|Retrieve source data or expose asset-level, subset, map, tile, feature, or coverage access.
 
 |Datacube access
-|Datacube Access, openEO, relevant multidimensional APIs
-|Expose EO data in datacube-oriented form.
+|EOEPCA Datacube Access, openEO, relevant multidimensional APIs and libraries
+|Interpret catalogue-described assets as multidimensional data and expose them in datacube-oriented form.
 
 |Processing
-|openEO Processing API, OGC API Processes, CWL
-|Execute processing graphs and workflows.
-
-|Workspace
-|Workspace
-|Provide user environments for development, execution, and collaboration.
+|openEO Processing API, OGC API Processes, CWL, ZOO-Project DRU
+|Execute datacube process graphs, packaged applications, and application workflows.
 
 |Storage
-|Object storage, Zarr, COG, other cloud-optimized formats
-|Store source assets and derived products efficiently.
+|Workspace storage, object storage, Zarr, COG, other cloud-optimized formats
+|Store source assets, intermediate data, materialized geodatacubes, and derived products.
 |===
 
 === Geodatacube Best Practice
 
-The scenarios are loosely based on the GDC SWG Testbed 19 conceptual ideas of different levels of use case scenarios.
+The scenarios are loosely based on the GDC SWG Testbed 19 conceptual ideas of different levels of use case scenarios. They describe logical interactions between components rather than prescribing a single EOEPCA deployment.
+
+STAC records and compatible catalogue representations provide the primary metadata contract between the components. They describe collections, items, assets, spatial and temporal extents, media types, and access links. The actual data bytes remain in workspace storage, object storage, external services, or other repositories referenced by the metadata.
+
+The scenarios therefore distinguish two related flows:
+
+* the *metadata plane*, in which Resource Registration publishes metadata and Resource Discovery makes it searchable; and
+* the *data plane*, in which clients, Data Access services, openEO backends, and workflow runners retrieve or process the referenced assets.
+
+Registration of source metadata can occur before the user interaction shown in the sequence figures. Registration of processing outputs can occur after execution and is not assumed to be automatic unless the deployment explicitly provides that integration.
 
 ==== Scenario summary
 
@@ -84,22 +97,58 @@ The scenarios are loosely based on the GDC SWG Testbed 19 conceptual ideas of di
 |Scenario |Main purpose |Typical flow
 
 |<<scenario-1-simple-data-access,Scenario 1>>
-|Simple data discovery and access.
-|IAM → Workspace → Resource Discovery
+|Register, discover, and access EO data assets.
+|IAM → Workspace → Resource Registration → Resource Discovery → Data Access
 
 |<<scenario-2-processing-via-openeo,Scenario 2>>
-|Datacube processing through openEO.
-|IAM → Workspace → Resource Discovery → Data Access / Datacube Access → openEO
+|Construct and process a geodatacube through openEO.
+|IAM → Workspace → Resource Registration / Discovery → openEO → Data / Datacube Access → output registration
 
 |<<scenario-3-processing-via-openeo-using-ogc-api-processes-cwl,Scenario 3>>
-|openEO-based processing that invokes OGC API Processes / CWL workflows.
-|IAM → Workspace → Resource Discovery → Data Access / Datacube Access → OGC API Processes / CWL
+|Combine openEO datacube processing with an OGC API Processes / CWL application workflow.
+|IAM → Workspace → Discovery → openEO → STAC intermediate result → OGC API Processes / CWL → output registration
 |===
 
 [[scenario-1-simple-data-access]]
 === Scenario 1: Simple Data Access
 
-Simple discovery and access to EO data assets through workspace and catalogue services.
+This scenario describes the minimum path from metadata preparation to discovery and access of EO data assets. It does not require a server-side datacube processing service. A user or client can nevertheless use the discovered assets and metadata to construct a local or virtual geodatacube.
+
+*Objective:*
+
+Allow an authenticated user to discover an EO collection, inspect its metadata and access constraints, and retrieve the corresponding data through direct asset links or an EOEPCA Data Access interface.
+
+*Participating components:*
+
+* IAM authenticates the user and supplies credentials or tokens accepted by the protected components.
+* Workspace provides an environment in which metadata can be prepared and discovered assets can be inspected or used.
+* Resource Registration validates and publishes collection and item metadata.
+* Resource Discovery provides STAC, OGC API Records, OpenSearch, or other supported search interfaces.
+* Data Access resolves the selected assets and can provide direct files, subsets, maps, tiles, features, or coverages.
+* Object or workspace storage holds the data referenced by the catalogue records.
+
+*Preconditions:*
+
+* Source assets are available through HTTP, S3-compatible object storage, a platform workspace, or a supported data service.
+* Collection and item metadata describe the spatial and temporal extent, available assets, media types, and access links. Band, variable, CRS, resolution, and datacube dimension metadata are included where applicable.
+* The metadata and data access mechanisms use compatible access policies, and protected links can be resolved using the authenticated user context.
+
+*Workflow:*
+
+. A data provider or platform process prepares STAC-compatible metadata for the source collection and its assets.
+. Resource Registration validates the metadata and publishes it to the configured resource or data catalogue.
+. The user authenticates through IAM and opens a Workspace environment or another compatible client.
+. The client queries Resource Discovery using spatial, temporal, thematic, collection, or item-level filters.
+. Resource Discovery returns metadata records containing collection descriptions and links to assets or data access services.
+. The user selects a resource and inspects its dimensions, measurements, format, CRS, quality information, licence, and access constraints.
+. The client either reads the advertised asset directly or requests an appropriate representation or subset from Data Access.
+. The retrieved assets can be inspected individually or opened with datacube-capable libraries to create a local or virtual geodatacube view.
+
+*Outcome:*
+
+The user obtains machine-actionable metadata and authorized access to the selected EO assets. No new physical datacube is required; the combination of metadata and asset access can represent a virtual geodatacube.
+
+The sequence in <<fig-scenario1>> focuses on the interactive discovery and access steps. Source metadata registration can occur earlier as a provider-side activity.
 
 [[fig-scenario1]]
 .Scenario 1 sequence
@@ -108,7 +157,46 @@ image::images/scenario1.svg[Scenario 1 sequence,align=center]
 [[scenario-2-processing-via-openeo]]
 === Scenario 2: Processing via openEO
 
-Discovery, datacube access, and processing through openEO.
+This scenario extends simple discovery and access by using openEO as the user-facing datacube processing interface. The openEO backend resolves catalogue-described data, exposes it as a logical geodatacube, executes a process graph, and writes a derived result.
+
+*Objective:*
+
+Allow a user to discover an EO collection, load it as a geodatacube, apply reproducible processing operations, and publish or return the derived assets and metadata.
+
+*Participating components:*
+
+* IAM authenticates the user across Workspace, discovery, processing, storage, and registration services.
+* Resource Registration and Resource Discovery provide the metadata lifecycle for source collections and processing outputs.
+* openEO exposes collections and accepts process graphs or batch jobs.
+* Data Access and Datacube Access resolve the source assets and provide the multidimensional data needed by the openEO backend.
+* Workspace and object storage hold intermediate and output assets.
+
+*Preconditions:*
+
+* The source assets and their metadata satisfy the conditions described for Scenario 1.
+* Metadata is sufficient to determine spatial and temporal dimensions, measurements or bands, CRS, resolution, nodata handling, and asset access mechanisms.
+* The openEO backend can map a collection identifier to the registered metadata, or can load a compatible STAC resource through a mechanism such as `load_stac`.
+* Processing workers can access the source and output storage using an authorized execution context.
+
+*Workflow:*
+
+. The source collection and item metadata are registered and made available through Resource Discovery.
+. The user authenticates and uses an openEO client from a Workspace, notebook, application, or portal.
+. The user identifies the required collection through openEO collection discovery, Resource Discovery, or a STAC reference.
+. The client constructs a process graph that can include spatial and temporal filtering, band selection, masking, resampling, transformations, reductions, user-defined functions, and output formatting.
+. The client submits the graph for synchronous execution or creates an asynchronous batch job.
+. The openEO backend validates the graph and resolves the collection or STAC reference to concrete assets and access mechanisms.
+. Data Access or Datacube Access reads the required chunks, tiles, files, or subsets and presents them to the processing engine as a logical geodatacube.
+. The backend executes the graph using its configured processing infrastructure.
+. The result is written to Workspace storage, object storage, or another configured result destination as one or more assets.
+. The backend or an associated component creates STAC-compatible metadata describing the derived product, its spatial and temporal extent, format, measurements, provenance, and access links.
+. Resource Registration publishes the output metadata so that the derived product can be discovered, accessed, or loaded by a subsequent openEO process.
+
+*Outcome:*
+
+The source assets are exposed as a virtual geodatacube during execution, and the output can be returned as a direct result or stored as a materialized geodatacube or derived product. The openEO process graph and output metadata provide the basis for reproducibility and reuse.
+
+Registration of the output is an explicit lifecycle step. Implementations should not assume that completion of an openEO job automatically publishes its result to Resource Discovery.
 
 [[fig-scenario2]]
 .Scenario 2 sequence
@@ -117,7 +205,51 @@ image::images/scenario2.svg[Scenario 2 sequence,align=center]
 [[scenario-3-processing-via-openeo-using-ogc-api-processes-cwl]]
 === Scenario 3: Processing via openEO using OGC API Processes / CWL
 
-Discovery and datacube-oriented processing where openEO workflows are combined with OGC API Processes and CWL-based execution, for example through the Zoo Project DRU.
+This scenario combines datacube-oriented processing through openEO with an application-oriented workflow exposed through OGC API Processes and packaged using CWL. A ZOO-Project Deploy, Replace, Undeploy (DRU) implementation can manage the lifecycle of the packaged application and delegate execution to an appropriate CWL runner.
+
+*Objective:*
+
+Allow cube-native preparation or analysis to be performed with openEO while reusing a specialized algorithm or application package that is better represented as an OGC API Process or CWL workflow.
+
+*Participating components:*
+
+* openEO performs datacube-native loading, filtering, harmonization, compositing, aggregation, or preprocessing.
+* OGC API Processes exposes the packaged application and its execution interface.
+* CWL describes the application workflow and its containerized execution requirements.
+* ZOO-Project DRU deploys, replaces, or undeploys the application package and connects execution requests to a workflow runner.
+* Workspace or object storage provides a shared data exchange location for source, intermediate, and output assets.
+* Resource Registration and Resource Discovery manage metadata for inputs, intermediate results, applications, and final outputs.
+
+*Preconditions:*
+
+* The specialized algorithm is packaged as an OGC Application Package, commonly using a remotely accessible CWL workflow and referenced container images.
+* The application package has been deployed as an OGC API Process before an execution request is submitted.
+* Source data is registered and accessible to the openEO backend and the workflow execution environment.
+* Intermediate and output storage is accessible to both processing environments, either through authorized object-store access or resolvable service links.
+
+*Workflow:*
+
+. A process provider packages the specialized algorithm and deploys it through the ZOO-Project DRU interface as an OGC API Process.
+. The user authenticates, opens a Workspace, and discovers the required source collection.
+. The user submits an openEO process graph that loads the collection and performs the cube-native preparation required by the application.
+. openEO writes the intermediate result to shared storage and produces a STAC collection, item, or equivalent metadata record that references the generated assets.
+. The orchestrating client, portal, notebook, or workflow controller supplies the intermediate STAC resource or asset references as inputs to the deployed OGC API Process.
+. The client submits an OGC API Processes execution request, using synchronous or asynchronous execution as supported by the deployment.
+. ZOO-Project translates the request into the CWL execution context and delegates it to the configured workflow runner.
+. The workflow runner executes the packaged containers and reads the openEO-generated input assets from shared storage or through Data Access.
+. The application writes its output assets and creates STAC-compatible output metadata where supported.
+. Resource Registration validates and publishes the final records to Resource Discovery.
+. The final product can be accessed through Data Access, loaded by another openEO process, or supplied to another OGC API Process.
+
+*Alternative ordering:*
+
+An OGC Application Package can execute before openEO and publish a STAC-described intermediate product that a subsequent openEO graph loads. This ordering is appropriate when the packaged application performs source-data preparation that is not naturally expressed as an openEO process graph.
+
+*Integration boundary:*
+
+The sequence in <<fig-scenario3>> is a logical composition. It should not be interpreted as requiring an openEO backend to call an OGC API Process natively. A staged workflow connected through STAC metadata and shared storage is the most portable integration pattern. The component that orchestrates the two jobs can be a client application, Workspace notebook, portal, or higher-level workflow service.
+
+Credential propagation, object-store access, automatic output registration, supported CWL profiles, and the connection between ZOO-Project and the workflow runner are deployment concerns that need to be documented by each implementation.
 
 [[fig-scenario3]]
 .Scenario 3 sequence
