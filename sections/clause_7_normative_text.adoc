@@ -1,4 +1,236 @@
 [obligation=normative]
+[[clause-recommendations]]
 == Best practice recommendations
 
-_TBD_
+=== Reading the recommendations
+
+This clause states the recommendations of this Best Practice. They are grouped into three recommendation classes, one for each actor that participates in the flow from discovery to a reusable derived product. An implementation claims conformance to a class, not to the Best Practice as a whole, because the three actors are normally separate systems operated by separate organizations.
+
+.Actors addressed by this Best Practice
+[cols="1,2,3",options="header"]
+|===
+|Actor |Recommendation class |Responsibility
+
+|Metadata provider
+|`/rec/metadata-provider`
+|Publishes metadata describing source collections, items, assets, and derived products, whether as a data provider, a platform registration service, or a processing component publishing its own outputs.
+
+|Processing platform
+|`/rec/processing-platform`
+|Constructs a geodatacube from catalogue-described assets and executes operations over it. Includes openEO backends, datacube access services, OGC API Processes implementations, and the workflow runners they delegate to.
+
+|Consuming client
+|`/rec/consuming-client`
+|Constructs or reloads a geodatacube outside a processing platform, for example a notebook, a library, a portal, or a downstream workflow controller.
+|===
+
+Each recommendation carries a stable identifier, the circumstance in which it applies, the interoperability problem it addresses, and a verification method. The actor is given by the enclosing class. Verification methods in this clause are deliberately restricted to inspection of published metadata and of execution records, optionally followed by one reload of a published result. None of them requires access to the internals of the implementation under test, and none requires a particular deployment.
+
+Recommendations use `should`. This Best Practice states no `shall` requirements, because it recommends a way of combining existing standards rather than defining a new one. Where a recommendation is not followed, the consequence stated in its rationale is the expected outcome, not a conformance failure.
+
+NOTE: The base URI `http://www.opengis.net/spec/gdc-mgmt/1.0` used in the identifiers below is provisional. It will be replaced once an OGC document number is assigned to this Best Practice. See <<clause-identifiers>>.
+
+=== Metadata provider recommendations
+
+[recommendation,type="class",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider",obligation="recommendation"]
+====
+
+Recommendation Class: Metadata provider
+
+Target type:: Metadata record and catalogue content
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider/declare-grid"]
+======
+A metadata provider should declare the native coordinate reference system and the pixel grid of every asset intended for use as geodatacube input, and should declare them per asset wherever assets within one item differ.
+
+Applies when:: The asset is a georeferenced raster.
+Rationale:: `bbox` and `geometry` are rounded, may be expressed in a different CRS, and carry no information about pixel registration. A consumer that derives a grid from them produces a grid that differs from the asset's own, so two consumers align the same pair of assets differently. Declaring the grid per asset is what makes a mixed-resolution item, such as a Sentinel-2 item carrying 10 m, 20 m, and 60 m bands, loadable without opening every file.
+Verification:: Inspect the item. Confirm that `proj:code`, `proj:shape`, and `proj:transform` are present, and that they appear on each data asset wherever the assets of the item do not share one grid.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider/declare-bands"]
+======
+A metadata provider should declare, for every band of every data asset, a name that is stable across the collection, the data type, the nodata value, and the scale and offset where stored values are not in physical units.
+
+Applies when:: Always, for assets intended for use as geodatacube input.
+Rationale:: Without stable names, band selection becomes positional, and a later insertion or reordering of a band silently changes the meaning of every stored process graph that referenced it. Without a declared nodata value, fill pixels enter reductions as observations. Without declared scale and offset, results differ between consumers by a constant factor, which is difficult to detect because the output remains plausible.
+Verification:: Inspect the item. Confirm that each band carries `name` and `data_type`, that `nodata` is present and representable in the declared data type, and that `raster:scale` and `raster:offset` are present wherever the collection description states that stored values are not physical.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider/declare-temporal"]
+======
+A metadata provider should declare the observation time of every item as an instant or as an interval, using UTC, and should state in the collection description which instant represents an item whose `datetime` is null.
+
+Applies when:: Always.
+Rationale:: Consumers given a null `datetime` with an interval diverge: some take the start, some the midpoint, and some reject the item. The three choices place the observation at three different temporal coordinates, which changes the membership of every temporal aggregation computed over the collection.
+Verification:: Inspect the collection and a sample of its items. Confirm that `datetime` is populated, or that `start_datetime` and `end_datetime` are populated and the collection description states the interpretation.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider/declare-cube-dimensions"]
+======
+A metadata provider should describe the dimensions and variables of any asset that is itself multidimensional, rather than leaving them to be discovered by opening the asset.
+
+Applies when:: The asset is a multidimensional array store, such as Zarr, NetCDF, or HDF.
+Rationale:: Metadata-driven construction requires that the axes, their order, their extents, their reference systems, and the distinction between measures and auxiliary arrays be readable from the catalogue. Where they are not, a consumer must open every candidate asset to plan a read, which removes the benefit of catalogue-level filtering and makes the cost of a query proportional to the size of the collection rather than to the size of the result.
+Verification:: Inspect the item or collection. Confirm that `cube:dimensions` and `cube:variables` are present, that every variable references declared dimensions, and that the declared extents match the asset.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider/resolvable-assets"]
+======
+A metadata provider should publish every data asset with an absolute href, a precise media type, and a role that identifies it as measurement data.
+
+Applies when:: Always.
+Rationale:: A relative href resolves against whichever document the consumer retrieved, so the same item resolves differently through a catalogue response, a static listing, and a copied record. An imprecise media type prevents a consumer from deciding between a ranged partial read and a full retrieval, which changes transfer cost by orders of magnitude. Without roles, overviews, thumbnails, masks, and metadata sidecars are indistinguishable from measurement data and are included or excluded inconsistently.
+Verification:: Inspect the item. Confirm that each data asset has an absolute `href`, a media type specific enough to identify the cloud-optimized profile where one applies, and `data` among its `roles`. Retrieve one asset by its published href from outside the publishing platform.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider/declare-access"]
+======
+A metadata provider should state the authentication scheme applying to each protected asset, and should publish an in-platform access path alongside the external one where both exist.
+
+Applies when:: Assets are protected, or are reachable by more than one protocol.
+Rationale:: Where the access scheme is undeclared, discovery succeeds and the read fails, usually inside a running job rather than at submission time, so the failure is reported as a processing error and diagnosed against the wrong component. Where an in-platform object-store path is not published, a consumer running inside the hosting platform reads the same bytes over an external route.
+Verification:: Inspect the item. Confirm that the authentication scheme is discoverable from the record for each protected asset, and that alternate access paths are published where they exist. Attempt one read with and one read without credentials, and confirm that the failure is attributable from the record alone.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider/stable-collection-contract"]
+======
+A metadata provider should declare, at collection level, the asset keys that items of the collection carry, and the versioned extension schemas used by its records.
+
+Applies when:: Always.
+Rationale:: A consumer that cannot learn the asset keys from the collection must inspect items to discover them, and cannot rely on a key being present in every item. Unversioned extension declarations allow a field to be read under the semantics of a different version of the same extension, which is a silent misreading rather than a validation error.
+Verification:: Inspect the collection. Confirm that `item_assets` is present and that its keys appear in a sample of items. Confirm that `stac_extensions` lists versioned schema URIs, and validate a sample item against them.
+======
+
+====
+
+=== Processing platform recommendations
+
+[recommendation,type="class",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform",obligation="recommendation"]
+====
+
+Recommendation Class: Processing platform
+
+Target type:: Geodatacube construction and processing service
+
+[dependency]
+--
+* http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider
+--
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform/record-target-grid"]
+======
+A processing platform should record the target grid of every geodatacube it constructs, as a coordinate reference system, an affine transform, and a shape, in the metadata of the result.
+
+Applies when:: Construction draws on assets that do not all share one grid, or the platform reprojects or resamples at any point.
+Rationale:: Where the target grid is selected implicitly, the selection usually depends on the order in which the catalogue returned records, so the result cannot be reproduced even by the platform that produced it. Recording the grid also allows a second result to be compared against the first without re-deriving what the first one was computed on.
+Verification:: Inspect the output metadata of a job whose inputs had mixed resolutions. Confirm that the target CRS, transform, and shape are present, and that they describe the delivered asset.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform/record-resampling"]
+======
+A processing platform should record the resampling method applied to each band whenever it changes the grid of that band, and should apply nearest-neighbour resampling to categorical, classification, flag, and mask bands.
+
+Applies when:: Any operation changes the spatial resolution, alignment, or CRS of a band.
+Rationale:: Interpolating a classification or bitmask band produces values that are not members of the flag set, after which every equality test against the flag definitions fails. The failure is silent: masking continues to run and retains or discards the wrong pixels. Recording the method per band is what allows this class of error to be detected after the fact, since the output values alone rarely reveal it.
+Verification:: Inspect the output metadata and the execution record of a job that resampled a mask band together with a continuous band. Confirm that the method is recorded per band, and that the method recorded for the mask band is nearest neighbour.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform/deterministic-overlap"]
+======
+A processing platform should apply a declared, deterministic rule when more than one asset contributes to the same cell of the cube, and should record the rule and the contributing asset identifiers.
+
+Applies when:: Selected assets overlap spatially at the same temporal coordinate, whether as adjacent scenes, repeated coverage, or reprocessed versions of one observation.
+Rationale:: Overlap is the most common source of results that differ between runs on an unchanged catalogue, because the resolution order follows response order. A rule that imposes a total order on the contributing assets, such as descending processing baseline followed by ascending asset identifier, removes that dependence. Failing in the absence of a declared rule is preferable to silently selecting one, because the user is the only party who knows whether the overlap is meaningful.
+Verification:: Submit one job twice over a spatial extent spanning a known scene overlap, with the catalogue unchanged, and confirm that the output values are identical. File-level metadata such as creation timestamps is excluded from the comparison. Confirm that the rule and the contributing asset identifiers appear in the output metadata.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform/declared-deduplication"]
+======
+A processing platform should distinguish coincident distinct observations from reprocessed duplicates of one observation, and should record the deduplication key it applied together with the identifiers of the items it discarded.
+
+Applies when:: More than one item carries the same observation time.
+Rationale:: Treating a reprocessed duplicate as a second observation doubles its weight in every temporal reduction. Treating two genuinely coincident observations as duplicates discards data. The two cases are not distinguishable from the timestamp alone, so the key actually used, typically observation time with footprint and processing version, has to be recorded for the result to be interpretable.
+Verification:: Inspect the execution record of a job whose input period contains a reprocessed item. Confirm that the deduplication key is recorded and that the discarded item identifiers are listed.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform/represent-gaps"]
+======
+A processing platform should represent a missing observation as the declared nodata value on a retained temporal step, rather than dropping the step or substituting zero, and should record the number of contributing assets per step.
+
+Applies when:: The requested temporal extent contains steps for which no asset, or no valid pixel, is available.
+Rationale:: Dropping a step changes the length of the temporal dimension, so a consumer cannot align the result with a second cube covering the same period, and cannot tell a gap from the end of the series. Substituting zero makes the gap indistinguishable from a valid measurement of zero, which biases means and every threshold test. The per-step count is what allows a consumer to weight or exclude sparse steps.
+Verification:: Request a period known to contain a gap. Confirm that the temporal dimension of the output has the expected length, that the gap carries the declared nodata value, and that the per-step contributing count is recorded.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform/execution-record"]
+======
+A processing platform should produce, for every execution, a record containing the identifiers and versions of the inputs, the process graph or application package with its parameters, the versions of the processing software and platform, and references to the outputs, and should publish it with or alongside the output metadata.
+
+Applies when:: Always.
+Rationale:: A process graph alone does not determine a result. The same graph over the same collection identifier produces a different cube after the collection is extended, after an item is reprocessed, or after the backend changes a construction default. Without the input identifiers, the parameters, and the software versions, a result can be described but not reproduced, and a disagreement between two results cannot be attributed.
+Verification:: Retrieve the execution record of a completed job. Confirm that it names the input item or collection identifiers with their versions, the graph or package and its parameters, the software and platform versions, and the output references. Confirm that it is reachable from the published output metadata.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform/explicit-output-registration"]
+======
+A processing platform should treat registration of an output as a distinct lifecycle step from completion of the job that produced it, and should report its outcome separately.
+
+Applies when:: Outputs are intended to be discoverable or reloadable.
+Rationale:: A job that succeeds while registration of its output fails leaves assets in storage that no catalogue describes. They are not discoverable, not reloadable by a subsequent process, and not attributable to the job that wrote them, but the job is reported as successful, so the condition is usually found much later. Reporting the two outcomes separately is what allows registration to be retried without re-running the processing.
+Verification:: Inspect the job status representation. Confirm that the status of output registration is reported distinctly from the status of execution. Induce a registration failure and confirm that the job does not report unqualified success.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform/publish-loadable-output"]
+======
+A processing platform should publish its outputs with the metadata that this Best Practice recommends for source data, so that a derived product is loadable on the same terms as the data it was derived from.
+
+Applies when:: Outputs are intended to be discoverable or reloadable.
+Rationale:: A derived product that omits its grid, band names, nodata value, or units cannot be used as the input to a second workflow, which breaks the chaining that <<scenario-3-processing-via-openeo-using-ogc-api-processes-cwl>> depends on. Publishing outputs to the same standard as inputs is also the only practical way to confirm that the recommendations of `/rec/metadata-provider` are satisfiable by an automated producer and not only by a curating data provider.
+Verification:: Apply the verification methods of `/rec/metadata-provider` to a published output. Confirm that the output states whether its values are raw or physical, and in which units.
+======
+
+====
+
+=== Consuming client recommendations
+
+[recommendation,type="class",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/consuming-client",obligation="recommendation"]
+====
+
+Recommendation Class: Consuming client
+
+Target type:: Client application, library, or workflow controller
+
+[dependency]
+--
+* http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider
+--
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/consuming-client/no-inferred-grid"]
+======
+A consuming client should construct a geodatacube from the declared grid or declared dimensions of its inputs, and should report the absence of that metadata rather than inferring a grid from the spatial extent.
+
+Applies when:: Always.
+Rationale:: A grid inferred from `bbox` or `geometry` is plausible and wrong, and the error is a sub-pixel misalignment that survives into every downstream result without producing a visible artefact. Reporting the absence instead converts a silent data error into a metadata problem that the provider can fix, which is the only route by which source metadata improves.
+Verification:: Supply the client an item with no `proj:transform`. Confirm that it reports the omission rather than producing a cube.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/consuming-client/record-client-choices"]
+======
+A consuming client that selects a target grid, a target CRS, a resampling method, or an overlap rule on the user's behalf should record the selection alongside any result it publishes or exports.
+
+Applies when:: The client, rather than a processing platform, makes construction decisions.
+Rationale:: The decisions listed in <<tab-construction-decisions>> have the same consequences whether a server or a client makes them, but client-side defaults are less visible, because they are set by a library version rather than by a service description. A result exported without them cannot be reproduced after the library is upgraded.
+Verification:: Export a result produced from mixed-resolution inputs. Confirm that the target grid and the per-band resampling method are present in the exported metadata or an accompanying record.
+======
+
+[recommendation,type="general",id="http://www.opengis.net/spec/gdc-mgmt/1.0/rec/consuming-client/verify-reload"]
+======
+A consuming client used to validate a published derived product should reload it from its published metadata alone, in an environment holding no state from the workflow that produced it.
+
+Applies when:: A derived product is published for reuse by others.
+Rationale:: A result that is reloadable only from inside the producing platform, or only with knowledge carried in a notebook, has not demonstrated the interoperability this Best Practice is concerned with. A reload by an independent client is the smallest test that exercises the whole chain: registration, discovery, access, authentication, and construction.
+Verification:: Discover the published product through a catalogue, resolve its assets, and construct the cube with a client other than the one used to produce it. Confirm that the dimensions, band names, nodata handling, and units match those recorded by the producer.
+======
+
+====

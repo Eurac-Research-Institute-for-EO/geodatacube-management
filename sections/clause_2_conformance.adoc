@@ -1,9 +1,33 @@
+[[clause-conformance]]
 == Conformance
 
-_TBD_
+This Best Practice defines three recommendation classes, stated in <<clause-recommendations>>. They are separated by actor, because the metadata provider, the processing platform, and the consuming client are normally distinct systems operated by distinct organizations, and an implementation can follow the recommendations addressed to it without controlling the others.
 
-Potential approach:
+.Recommendation classes
+[cols="2,2,2",options="header"]
+|===
+|Class |Identifier |Depends on
 
-* Define conformance classes for recommended implementation patterns.
-* Separate provider-side, platform-side, and client-side recommendations.
-* Distinguish mandatory requirements from optional recommendations once the Best Practice is formalized.
+|Metadata provider
+|`/rec/metadata-provider`
+|None
+
+|Processing platform
+|`/rec/processing-platform`
+|`/rec/metadata-provider`, for the outputs it publishes
+
+|Consuming client
+|`/rec/consuming-client`
+|`/rec/metadata-provider`, for the inputs it consumes
+|===
+
+The dependency of the processing platform and consuming client classes on the metadata provider class is one-directional and applies to the metadata those actors themselves publish or require. A processing platform that publishes its outputs is a metadata provider for those outputs, and is expected to follow the metadata provider recommendations for them.
+
+Conformance is self-declared and supported by implementation evidence, as is usual for an OGC Best Practice. Each recommendation in <<clause-recommendations>> states a verification method that relies only on inspection of published metadata and execution records, optionally followed by one reload of a published result. An implementation claiming conformance to a class is expected to record, for each recommendation in that class, the verification that was performed, the software versions tested, and any recommendation that was not followed together with the reason.
+
+The following remain to be completed in a later revision:
+
+* The abstract test suite in <<annex-ats>>, derived from the verification methods stated with each recommendation.
+* The implementation evidence annex, recording the implementations tested, their versions, the datasets used, the client and backend combinations exercised, the observed results, and the known limitations.
+
+Recommendations covering the handoff between an openEO process graph and an OGC Application Package, the propagation of identity and credentials across service boundaries, and interoperability between federated catalogues are not yet stated. <<gdc-best-practice>> describes those interactions, and the open deployment concerns are identified where they arise, but the available implementation evidence does not yet support recommendations for them.

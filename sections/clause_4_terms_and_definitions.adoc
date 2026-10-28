@@ -1,3 +1,4 @@
+[[clause-terms]]
 == Terms and definitions
 
 ////
@@ -50,8 +51,17 @@ chunking::
 tiling::
   Partitioning of a spatial domain or dataset into tiles, usually to support indexing, efficient access, visualization, or distributed processing.
 
+target grid::
+  The coordinate reference system, affine transform, and shape onto which the assets contributing to a geodatacube are placed. The target grid may be the native grid of one contributing asset or a grid that none of them uses.
+
+resampling::
+  Computation of values on a target grid from values on a different grid. Resampling methods differ in whether they interpolate between source values, and a method that interpolates is not applicable to categorical measures.
+
 processing graph::
   A machine-readable description of analysis or transformation steps applied to input data. Processing graphs are used by systems such as openEO to describe reproducible datacube workflows.
+
+execution record::
+  A record of one execution of a processing graph or application package, identifying the inputs and their versions, the graph or package, the parameters, the software and platform versions, and the outputs. An execution record describes what was run, in contrast to a processing graph, which describes what was requested.
 
 derived product::
   A new data product produced by processing source data or an existing geodatacube. Derived products should include metadata, provenance, access information, and, where appropriate, links back to the source datasets and processing workflow.

@@ -1,4 +1,5 @@
 [bibliography]
+[[clause-references]]
 == References
 
 The normative references for this Best Practice are still to be determined.

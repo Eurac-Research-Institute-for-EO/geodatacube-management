@@ -1,28 +1,42 @@
 == Conventions
 
+[[clause-identifiers]]
 === Identifiers
 
-_TBD_
+The recommendations in this Best Practice are identified by URI. Each recommendation class is identified by `+http://www.opengis.net/spec/gdc-mgmt/1.0/rec/{class}+`, and each recommendation within a class by `+http://www.opengis.net/spec/gdc-mgmt/1.0/rec/{class}/{name}+`, where `+{class}+` is one of `metadata-provider`, `processing-platform`, or `consuming-client`, and `+{name}+` identifies the recommendation within its class. Identifiers are stable within an edition of this document: a recommendation that is withdrawn is not reused, and a recommendation whose statement changes materially is given a new name.
+
+NOTE: The base URI is provisional and uses the placeholder token `gdc-mgmt`. It will be replaced once an OGC document number has been assigned to this Best Practice.
+
+Where this document refers to metadata fields, it names them as they appear in the encoding that carries them, for example `proj:transform` or `cube:dimensions`, and the version of the specification that defines them is identified in <<clause-references>>.
 
 === Abbreviated terms
 
 API:: Application Programming Interface
+ATS:: Abstract Test Suite
+BP:: Best Practice
 COG:: Cloud Optimized GeoTIFF
+CRS:: Coordinate Reference System
 CWL:: Common Workflow Language
 DGGS:: Discrete Global Grid System
+DRU:: Deploy, Replace, Undeploy
 EO:: Earth Observation
 EP:: Exploitation Platform
 GDC:: GeoDataCube
 GDAL:: Geospatial Data Abstraction Library
+HDF:: Hierarchical Data Format
 IAM:: Identity and Access Management
 JSON:: JavaScript Object Notation
+NetCDF:: Network Common Data Form
 OGC:: Open Geospatial Consortium
 OS:: Operating System
 REST:: Representational State Transfer
 SAFE:: Standard Archive Format for Europe
 SNAP:: Sentinel Application Platform toolbox
 STAC:: SpatioTemporal Asset Catalog
+SWG:: Standards Working Group
 TBD:: To Be Determined
 TIFF:: Tagged Image File Format
+URI:: Uniform Resource Identifier
 URL:: Uniform Resource Locator
+UTC:: Coordinated Universal Time
 YAML:: YAML Ain't Markup Language

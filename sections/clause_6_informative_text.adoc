@@ -20,7 +20,7 @@ image::images/overview.svg[Catalogue discovery to derived product publication,al
 
 ==== Conceptual model
 
-The conceptual model identifies the main information objects and services involved in geodatacube management. These concepts are used throughout the Best Practice to describe how discovery metadata, data assets, processing workflows, and user environments relate to one another. The terms used by the conceptual model are defined in <<_terms_and_definitions>>.
+The conceptual model identifies the main information objects and services involved in geodatacube management. These concepts are used throughout the Best Practice to describe how discovery metadata, data assets, processing workflows, and user environments relate to one another. The terms used by the conceptual model are defined in <<clause-terms>>.
 
 ==== Management concerns
 
@@ -34,6 +34,7 @@ A geodatacube management system should describe and coordinate the following con
 * Publication of derived products with metadata, access links, and provenance.
 * Interoperability between platforms and user-facing clients.
 
+[[bb-interoperable]]
 === Interoperable building blocks
 
 The Best Practice should describe how existing building blocks can be assembled into reusable geodatacube workflows. The EOEPCA components referenced in this clause are described by the EOEPCA repositories and component documentation <<EOEPCA>>, <<EOEPCA-WORKSPACE>>, <<EOEPCA-DATACUBE-ACCESS>>, <<EOEPCA-RESOURCE-REGISTRATION>>, <<EOEPCA-RESOURCE-DISCOVERY>>, and <<EOEPCA-DATA-ACCESS>>.
@@ -76,6 +77,188 @@ The Best Practice should describe how existing building blocks can be assembled 
 |Store source assets, intermediate data, materialized geodatacubes, and derived products.
 |===
 
+[[cube-construction-metadata]]
+=== Minimum metadata for cube construction
+
+<<bb-interoperable>> described the components that participate in geodatacube management. This subclause and <<predictable-construction>> describe the information that has to pass between them. They separate two concerns that are frequently conflated: whether a set of metadata records contains enough information to construct a geodatacube at all, which is the subject of this subclause, and whether two independent implementations given the same records construct the same geodatacube, which is the subject of <<predictable-construction>>.
+
+Discovery metadata and construction metadata have different sufficiency criteria. A record carrying a bounding box, a temporal extent, a licence, and an asset link is sufficient for a user to find a dataset and judge whether it is relevant. The same record is not sufficient to place that asset on a pixel grid, align it with a second asset, or decide what a missing observation means. The scenarios in <<gdc-best-practice>> assume that the additional information is present. These two subclauses state what it is, and <<clause-recommendations>> turns it into recommendations that can be verified.
+
+<<tab-min-metadata>> lists the information needed to construct a geodatacube from catalogue-described assets, the STAC field that conventionally carries it, whether the Best Practice treats it as required, and the consequence of its absence. The consequence column is the substance of the recommendation: in almost every case an absent field does not cause a failure, it causes two clients to construct different cubes from the same records.
+
+The obligation column uses three values. *Required* applies to every geodatacube input. *Conditional* applies only in the stated circumstance. *Recommended* improves interoperability or reuse but does not by itself prevent construction.
+
+[[tab-min-metadata]]
+.Minimum metadata for cube construction
+[cols="2,2,1,3",options="header"]
+|===
+|Information need |Conventionally carried by |Obligation |Consequence if absent
+
+|Collection and item identity
+|`id`, `collection`, and `links` with `rel=self` and `rel=collection`
+|Required
+|Inputs cannot be cited in a provenance record, re-resolved later, or deduplicated against a second catalogue holding the same scene.
+
+|Native coordinate reference system
+|`proj:code` on the item, or on each data asset where assets differ
+|Required
+|The asset cannot be aligned with any other asset. Clients guess, most often by assuming a single CRS for the whole collection.
+
+|Pixel grid
+|`proj:shape` and `proj:transform`, per asset where assets differ
+|Required
+|Origin, pixel size, and grid alignment are unknown. `bbox` and `geometry` do not determine them and are not a substitute, because they are rounded, may be in a different CRS, and say nothing about pixel registration.
+
+|Extent in the native CRS
+|`proj:bbox`
+|Recommended
+|Spatial subsetting requires each client to reproject `bbox` before any read, which introduces rounding differences between clients at the cube edge.
+
+|Observation time
+|`datetime`, or `start_datetime` with `end_datetime`
+|Required
+|The temporal dimension cannot be populated.
+
+|Temporal interpretation
+|A statement in the collection description of which instant represents an item whose `datetime` is null
+|Conditional, where `datetime` is null
+|Clients diverge: some take `start_datetime`, some the midpoint of the interval, and some reject the item. The three choices produce different temporal coordinates and therefore different composites.
+
+|Band identity and order
+|`bands`, with a stable `name` for each band, and the array position for a multi-band asset
+|Required
+|Band selection becomes positional. A provider that later inserts or reorders a band silently changes the meaning of every stored process graph.
+
+|Band data type
+|`data_type` on each band
+|Required
+|The client cannot allocate the array, and cannot determine whether the declared nodata value is representable in it.
+
+|Nodata value
+|`nodata` on each band
+|Required
+|Fill pixels are read as valid observations. Zero, NaN, and -9999 are not interchangeable, and a wrong assumption biases every reduction over the temporal dimension.
+
+|Scale and offset
+|`raster:scale` and `raster:offset` on each band (Raster extension), with a statement of whether stored values are raw
+|Conditional, where stored values are not in physical units
+|Results differ between clients by a constant factor, which is easy to miss because the output looks plausible.
+
+|Units
+|`unit` on each band
+|Recommended
+|Derived products cannot be safely compared or combined, and a consumer cannot detect that two inputs disagree.
+
+|Spectral characteristics
+|`eo:common_name` and `eo:center_wavelength` on each band
+|Recommended
+|Cross-sensor process graphs must hard-code per-mission band names, so a graph written for one mission cannot be applied to another.
+
+|Dimensions of a multidimensional asset
+|`cube:dimensions`
+|Conditional, where the asset is itself multidimensional
+|The axes, their order, their extents, and their reference systems are discoverable only by opening the asset, which defeats metadata-driven construction.
+
+|Variables of a multidimensional asset
+|`cube:variables`
+|Conditional, where the asset is itself multidimensional
+|A client cannot tell which arrays are measures and which are auxiliary coordinates, grid mappings, or quality layers.
+
+|Asset location
+|`assets.<key>.href`, absolute
+|Required
+|Relative hrefs resolve against whichever document the client happened to retrieve, so the same item resolves differently through a catalogue, a static listing, and a copied record.
+
+|Asset format
+|`assets.<key>.type`, with the precise media type
+|Required
+|Cloud-optimized structure cannot be assumed. A client cannot decide between a ranged partial read and a full retrieval, which changes cost by orders of magnitude.
+
+|Asset role
+|`assets.<key>.roles`, with `data` on every intended cube input
+|Required
+|Overviews, thumbnails, masks, and metadata sidecars are indistinguishable from measurement data, and clients include or exclude them inconsistently.
+
+|Protocol alternatives
+|`alternate` assets
+|Recommended
+|A consumer inside the hosting platform cannot discover the direct object-store path, and reads the same bytes over an external HTTP route.
+
+|Access and authentication
+|`auth:schemes` and `auth:refs` (Authentication extension), identifying the scheme applying to each asset or link
+|Conditional, where the asset is protected
+|Discovery succeeds and the read fails, typically inside a running job rather than at submission, so the failure surfaces late and is reported as a processing error.
+
+|Stable asset keys
+|`item_assets` on the collection
+|Recommended
+|A client must inspect items to learn which asset keys exist, and cannot rely on a key being present in every item of the collection.
+
+|Declared extensions
+|`stac_extensions`, with versioned schema URIs
+|Recommended
+|Records cannot be validated, and a field may be read under the semantics of a different version of the same extension.
+|===
+
+Where a collection is uniform, STAC core carries most of this. A single-asset, single-CRS, single-resolution collection whose values are already in physical units needs little beyond core plus the Projection extension. Extensions become necessary at three thresholds: when assets within one item sit on different grids, when an asset is itself multidimensional, and when stored values require scale and offset to be interpreted.
+
+NOTE: The field names above follow STAC 1.1 together with the extension versions aligned with it. In STAC 1.1, `bands` consolidates the band descriptions previously split between `eo:bands` and `raster:bands`, and `data_type`, `nodata`, and `unit` become common band fields. Scale and offset remain in the Raster extension, as `raster:scale` and `raster:offset`. Version 2 of the Projection extension replaces the deprecated `proj:epsg` with `proj:code`. Providers publishing 1.0.x records, or older extension versions, carry the same information under the older field names. A consuming implementation that is expected to read both will have to accept either, and should treat the absence of the 1.1 fields in a 1.0.x record as a version difference rather than as missing metadata.
+
+[[predictable-construction]]
+=== Predictable cube construction
+
+The metadata in <<tab-min-metadata>> makes construction possible. It does not make it predictable. As soon as the selected records describe more than one grid, more than one CRS, or more than one observation at the same instant, the implementation has to choose, and the available choices produce different cubes that are all defensible.
+
+This Best Practice does not standardize those choices, because different analyses legitimately need different ones. It recommends instead that each choice be made explicitly and recorded in the output metadata, so that a result can be reproduced, compared against a second result, and audited. A geodatacube whose grid was selected implicitly cannot be reproduced even by the implementation that produced it, because the selection depended on the order in which a catalogue returned records.
+
+[[tab-construction-decisions]]
+.Construction decisions and what has to be recorded
+[cols="2,3,2",options="header"]
+|===
+|Decision |Recommended default |Recorded in the output
+
+|Target grid, where selected assets differ in resolution
+|The coarsest resolution among the selected bands for an aggregating analysis; the finest only where the analysis depends on it and the consequence below is accepted.
+|Target CRS, affine transform, and shape.
+
+|Target CRS, where selected assets differ
+|An explicitly requested CRS. Failing that, the native CRS of the band carrying the primary signal, never the CRS of whichever item the catalogue returned first.
+|Target CRS and the reprojection method.
+
+|Resampling method
+|Nearest neighbour for every categorical, classification, flag, and mask band. A continuous method only for continuous measures.
+|Resampling method, per band.
+
+|Overlapping assets at the same instant
+|Fail unless a compositing rule is declared. A declared rule must impose a total order on the contributing assets, for example descending processing baseline then ascending asset identifier, applied per pixel.
+|The rule applied, and the identifiers of the assets that contributed.
+
+|Duplicate timestamps
+|Group by observation time, footprint, and processing version; retain the highest version; fail where two candidates are indistinguishable.
+|The deduplication key and the identifiers of the discarded items.
+
+|Missing observations
+|Retain the temporal step and fill it with the declared nodata value. Do not drop the step and do not substitute zero.
+|The count of contributing assets per step, or a per-step validity mask.
+
+|Band order
+|The order the client requested. Where unspecified, the order declared in `bands`, never file order or directory listing order.
+|The ordered band names.
+
+|Scale, offset, and nodata application
+|Test nodata against stored values before applying scale and offset, then scale before adding offset.
+|Whether output values are raw or physical, and their units.
+|===
+
+Two of these decisions deserve expansion, because an upstream default exists and adopting it unchanged would obscure its consequences.
+
+*Resolution.* EOEPCA's STAC guidance recommends selecting the finest common resolution when loading assets of mixed resolution <<EOEPCA-DATACUBE-ACCESS>>. That is the right choice where the finest band carries the signal of interest and the coarser bands are used only for masking or context, which is a common case: a 10 m reflectance band analyzed with a 20 m scene classification layer. It is the wrong default where the analysis treats all selected bands as equivalent observations, because upsampling changes the grid without creating additional observational detail. The resulting pixels are spatially correlated, so counts, variances, and significance computed over them overstate the information actually present, and the cube reports a precision the measurement does not have. Either choice is acceptable when it is recorded; neither is acceptable when it is implicit.
+
+*Resampling of categorical bands.* Interpolating a classification or bitmask band produces values that are not members of the flag set, and those values then fail every subsequent equality test against the flag definitions. The failure is silent: masking appears to work and simply retains or discards the wrong pixels. This is why nearest-neighbour resampling for categorical bands is stated as an unconditional default above rather than as a preference.
+
+Each decision in <<tab-construction-decisions>> corresponds to a recommendation in <<clause-recommendations>>. In every case the verification method is inspection of the output metadata, optionally followed by one reload of the published result, and does not require access to the implementation that produced it.
+
+[[gdc-best-practice]]
 === Geodatacube Best Practice
 
 The scenarios are loosely based on the GDC SWG Testbed 19 conceptual ideas of different levels of use case scenarios. They describe logical interactions between components rather than prescribing a single EOEPCA deployment.
@@ -130,7 +313,7 @@ Allow an authenticated user to discover an EO collection, inspect its metadata a
 *Preconditions:*
 
 * Source assets are available through HTTP, S3-compatible object storage, a platform workspace, or a supported data service.
-* Collection and item metadata describe the spatial and temporal extent, available assets, media types, and access links. Band, variable, CRS, resolution, and datacube dimension metadata are included where applicable.
+* Collection and item metadata describe the spatial and temporal extent, available assets, media types, and access links. Where the assets are intended for use as geodatacube input, the metadata also satisfies <<cube-construction-metadata>>.
 * The metadata and data access mechanisms use compatible access policies, and protected links can be resolved using the authenticated user context.
 
 *Workflow:*
@@ -174,7 +357,7 @@ Allow a user to discover an EO collection, load it as a geodatacube, apply repro
 *Preconditions:*
 
 * The source assets and their metadata satisfy the conditions described for Scenario 1.
-* Metadata is sufficient to determine spatial and temporal dimensions, measurements or bands, CRS, resolution, nodata handling, and asset access mechanisms.
+* Metadata is sufficient to determine spatial and temporal dimensions, measurements or bands, CRS, grid, nodata handling, and asset access mechanisms, as set out in <<cube-construction-metadata>>.
 * The openEO backend can map a collection identifier to the registered metadata, or can load a compatible STAC resource through a mechanism such as `load_stac`.
 * Processing workers can access the source and output storage using an authorized execution context.
 
@@ -194,9 +377,11 @@ Allow a user to discover an EO collection, load it as a geodatacube, apply repro
 
 *Outcome:*
 
-The source assets are exposed as a virtual geodatacube during execution, and the output can be returned as a direct result or stored as a materialized geodatacube or derived product. The openEO process graph and output metadata provide the basis for reproducibility and reuse.
+The source assets are exposed as a virtual geodatacube during execution, and the output can be returned as a direct result or stored as a materialized geodatacube or derived product.
 
-Registration of the output is an explicit lifecycle step. Implementations should not assume that completion of an openEO job automatically publishes its result to Resource Discovery.
+The process graph and the output metadata are the basis for reproducibility and reuse, but they are not sufficient on their own. The same graph over the same collection identifier yields a different cube once the collection is extended, an item is reprocessed, or the backend changes a construction default. Reproducibility therefore depends on the construction decisions in <<predictable-construction>> being recorded, and on the execution record described in `/rec/processing-platform/execution-record`.
+
+Registration of the output is an explicit lifecycle step. Implementations should not assume that completion of an openEO job automatically publishes its result to Resource Discovery. A job that succeeds while registration fails leaves assets that no catalogue describes, which is the condition addressed by `/rec/processing-platform/explicit-output-registration`.
 
 [[fig-scenario2]]
 .Scenario 2 sequence
@@ -249,7 +434,9 @@ An OGC Application Package can execute before openEO and publish a STAC-describe
 
 The sequence in <<fig-scenario3>> is a logical composition. It should not be interpreted as requiring an openEO backend to call an OGC API Process natively. A staged workflow connected through STAC metadata and shared storage is the most portable integration pattern. The component that orchestrates the two jobs can be a client application, Workspace notebook, portal, or higher-level workflow service.
 
-Credential propagation, object-store access, automatic output registration, supported CWL profiles, and the connection between ZOO-Project and the workflow runner are deployment concerns that need to be documented by each implementation.
+Credential propagation, object-store access, supported CWL profiles, and the connection between ZOO-Project and the workflow runner are deployment concerns that need to be documented by each implementation. This Best Practice does not yet state recommendations for them, because the available implementation evidence does not support them; see <<clause-conformance>>.
+
+The artifact exchanged at the boundary is within scope, however. Where an openEO job and an application package are chained, the intermediate result should be described by metadata satisfying <<cube-construction-metadata>> and reachable by both execution environments, so that the second stage resolves its inputs from the catalogue rather than from knowledge of where the first stage wrote them. Registration of the intermediate result is subject to the same lifecycle recommendation as registration of a final output.
 
 [[fig-scenario3]]
 .Scenario 3 sequence

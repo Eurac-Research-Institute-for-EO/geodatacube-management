@@ -1,4 +1,70 @@
 [appendix]
+[[annex-ats]]
 == Conformance Class Abstract Test Suite (Normative)
 
-_TBD_
+This annex defines one conformance class for each recommendation class stated in <<clause-recommendations>>. The test method for each recommendation is the verification method stated with that recommendation, which relies only on inspection of published metadata and execution records, optionally followed by one reload of a published result.
+
+The abstract tests are not yet written out individually. Completing them, and recording the implementation evidence that supports them, is the work identified in <<clause-conformance>>.
+
+[requirement,type="conformance class",id="http://www.opengis.net/spec/gdc-mgmt/1.0/conf/metadata-provider",obligation="requirement"]
+====
+[%metadata]
+target:: http://www.opengis.net/spec/gdc-mgmt/1.0/rec/metadata-provider
+
+Conformance Class: Metadata provider
+
+Covered recommendations::
+`/rec/metadata-provider/declare-grid`,
+`/rec/metadata-provider/declare-bands`,
+`/rec/metadata-provider/declare-temporal`,
+`/rec/metadata-provider/declare-cube-dimensions`,
+`/rec/metadata-provider/resolvable-assets`,
+`/rec/metadata-provider/declare-access`,
+`/rec/metadata-provider/stable-collection-contract`
+
+Test purpose:: Establish that a published collection and its items carry the information needed to construct a geodatacube, and that the assets they describe can be resolved and read by a party other than the publisher.
+
+Test method:: For each covered recommendation, apply the verification method stated with it in <<clause-recommendations>>, against a published collection and a sample of its items.
+
+====
+
+[requirement,type="conformance class",id="http://www.opengis.net/spec/gdc-mgmt/1.0/conf/processing-platform",obligation="requirement"]
+====
+[%metadata]
+target:: http://www.opengis.net/spec/gdc-mgmt/1.0/rec/processing-platform
+
+Conformance Class: Processing platform
+
+Covered recommendations::
+`/rec/processing-platform/record-target-grid`,
+`/rec/processing-platform/record-resampling`,
+`/rec/processing-platform/deterministic-overlap`,
+`/rec/processing-platform/declared-deduplication`,
+`/rec/processing-platform/represent-gaps`,
+`/rec/processing-platform/execution-record`,
+`/rec/processing-platform/explicit-output-registration`,
+`/rec/processing-platform/publish-loadable-output`
+
+Test purpose:: Establish that the construction decisions a platform makes on the user's behalf are recorded, that repeated execution over an unchanged catalogue yields the same result, and that outputs are published on the same terms as the data they were derived from.
+
+Test method:: For each covered recommendation, apply the verification method stated with it in <<clause-recommendations>>. The tests require at least one job over inputs of mixed spatial resolution, one job over a spatial extent containing a scene overlap, and one job over a period containing both a reprocessed item and a gap.
+
+====
+
+[requirement,type="conformance class",id="http://www.opengis.net/spec/gdc-mgmt/1.0/conf/consuming-client",obligation="requirement"]
+====
+[%metadata]
+target:: http://www.opengis.net/spec/gdc-mgmt/1.0/rec/consuming-client
+
+Conformance Class: Consuming client
+
+Covered recommendations::
+`/rec/consuming-client/no-inferred-grid`,
+`/rec/consuming-client/record-client-choices`,
+`/rec/consuming-client/verify-reload`
+
+Test purpose:: Establish that a client constructs geodatacubes from declared metadata rather than from inferred extents, records the construction decisions it makes itself, and can reload a published derived product without state from the workflow that produced it.
+
+Test method:: For each covered recommendation, apply the verification method stated with it in <<clause-recommendations>>. The reload test is performed with a client other than the one used to produce the product under test.
+
+====
